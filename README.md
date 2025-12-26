@@ -1,110 +1,226 @@
-# FHEVM Hardhat Template
+# FHEOrbit
 
-A Hardhat-based template for developing Fully Homomorphic Encryption (FHE) enabled Solidity smart contracts using the
-FHEVM protocol by Zama.
+FHEOrbit is a privacy-first crowdfunding dApp built on Zama FHEVM. Contributors send ETH as usual, while the
+contract stores encrypted contribution amounts and encrypted reward points so funding participation remains
+confidential.
 
-## Quick Start
+## Project Summary
 
-For detailed instructions see:
-[FHEVM Hardhat Quick Start Tutorial](https://docs.zama.ai/protocol/solidity-guides/getting-started/quick-start-tutorial)
+FHEOrbit enables organizers to launch fundraising campaigns with a name, target amount, and end time. Anyone can
+contribute ETH, and the contract records the encrypted value of each contribution and the encrypted points earned
+(1 ETH equals 1000 points). Campaign creators can end a campaign at any time and withdraw the ETH once the campaign
+has ended or the deadline has passed.
+
+## Problems This Project Solves
+
+- Traditional crowdfunding is transparent by default, exposing each contributor's amount to the public.
+- Organizations often want to acknowledge participation without revealing exact contribution sizes.
+- Reward accounting becomes difficult when privacy is required but on-chain integrity is still desired.
+
+FHEOrbit keeps on-chain ETH flows auditable while encrypting the sensitive accounting data so contributors can
+prove participation and earn rewards without revealing exact amounts to the public.
+
+## Advantages
+
+- Confidential accounting with Zama FHEVM while preserving public ETH transfers.
+- Trust-minimized reward tracking; points are computed on-chain from encrypted values.
+- Clear campaign lifecycle that supports early closure and secure withdrawals.
+- Separation of read and write access: contributors can decrypt their own stats, creators can decrypt totals.
+- Simple, wallet-based user flow with no browser storage and no frontend environment variables.
+
+## Key Features
+
+- Create campaigns with a name, target in wei, and end time.
+- Contribute ETH and submit encrypted contribution values with proofs.
+- Encrypted per-user contribution tracking.
+- Encrypted reward points with a fixed rate (1000 points per 1 ETH).
+- Encrypted total raised value (decryptable by the creator).
+- Campaign end and withdraw flows for creators.
+- Direct ETH transfers to the contract are rejected to prevent accounting bypass.
+
+## How It Works
+
+### Smart Contract Model
+
+- Each campaign stores public fields (creator, name, target, end time, raised ETH, withdrawable balance).
+- Encrypted state uses euint128 for:
+  - Per-contributor contribution amount.
+  - Per-contributor reward points.
+  - Total raised amount for the campaign.
+- Encrypted values are updated with FHE.add and can be decrypted only by authorized addresses via FHE.allow.
+
+### Reward Points
+
+Points are computed from the encrypted amount using:
+
+```
+points = (amountWei * 1000) / 1e18
+```
+
+This integer division truncates fractional points smaller than 1 wei of ETH.
+
+### Privacy Boundaries
+
+- ETH transfers are public (msg.value), as on any EVM chain.
+- The contribution amount recorded in the encrypted ledger is confidential.
+- Contributors can decrypt their own contribution and points.
+- Campaign creators can decrypt the encrypted total raised.
+
+### Decryption Flow
+
+The frontend uses the Zama relayer SDK to:
+
+- Create encrypted inputs for contributions.
+- Request decryption of authorized handles using an EIP-712 signature and the relayer service.
+
+## Architecture Overview
+
+- Contract: `contracts/FHEOrbitFundraiser.sol` (core fundraising logic).
+- Deployment: hardhat-deploy scripts in `deploy/` and tasks in `tasks/`.
+- Frontend: React + Vite UI in `frontend/` with wallet connection and encrypted workflows.
+- Contract ABI sync: `scripts/sync-frontend-contracts.mjs` copies the ABI from `deployments/sepolia` into
+  `frontend/src/config/contracts.ts`.
+
+## Tech Stack
+
+### Smart Contracts
+
+- Solidity 0.8.x
+- Zama FHEVM (`@fhevm/solidity`, `@fhevm/hardhat-plugin`)
+- Hardhat + hardhat-deploy
+- TypeChain (ethers-v6 target)
+
+### Frontend
+
+- React 19 + Vite
+- RainbowKit + wagmi for wallet connection
+- viem for read-only contract calls
+- ethers v6 for write transactions
+- React Query for async data caching
+- Zama relayer SDK for encryption and decryption
+
+### Tooling
+
+- TypeScript
+- ESLint
+
+## Repository Layout
+
+```
+.
+├── contracts/                 Smart contracts
+│   ├── FHEOrbitFundraiser.sol Core fundraiser contract
+│   └── FHECounter.sol         Example FHE contract
+├── deploy/                    Hardhat deploy scripts
+├── tasks/                     Hardhat tasks
+├── test/                      Contract tests
+├── scripts/                   Utility scripts (ABI sync, etc.)
+├── frontend/                  React + Vite frontend
+├── deployments/               Network deployments (generated by hardhat-deploy)
+├── hardhat.config.ts          Hardhat configuration
+└── README.md                  Project documentation
+```
+
+## Setup and Usage
 
 ### Prerequisites
 
-- **Node.js**: Version 20 or higher
-- **npm or yarn/pnpm**: Package manager
+- Node.js 20+
+- npm
 
-### Installation
-
-1. **Install dependencies**
-
-   ```bash
-   npm install
-   ```
-
-2. **Set up environment variables**
-
-   ```bash
-   npx hardhat vars set MNEMONIC
-
-   # Set your Infura API key for network access
-   npx hardhat vars set INFURA_API_KEY
-
-   # Optional: Set Etherscan API key for contract verification
-   npx hardhat vars set ETHERSCAN_API_KEY
-   ```
-
-3. **Compile and test**
-
-   ```bash
-   npm run compile
-   npm run test
-   ```
-
-4. **Deploy to local network**
-
-   ```bash
-   # Start a local FHEVM-ready node
-   npx hardhat node
-   # Deploy to local network
-   npx hardhat deploy --network localhost
-   ```
-
-5. **Deploy to Sepolia Testnet**
-
-   ```bash
-   # Deploy to Sepolia
-   npx hardhat deploy --network sepolia
-   # Verify contract on Etherscan
-   npx hardhat verify --network sepolia <CONTRACT_ADDRESS>
-   ```
-
-6. **Test on Sepolia Testnet**
-
-   ```bash
-   # Once deployed, you can run a simple test on Sepolia.
-   npx hardhat test --network sepolia
-   ```
-
-## 📁 Project Structure
+### Install Dependencies
 
 ```
-fhevm-hardhat-template/
-├── contracts/           # Smart contract source files
-│   └── FHECounter.sol   # Example FHE counter contract
-├── deploy/              # Deployment scripts
-├── tasks/               # Hardhat custom tasks
-├── test/                # Test files
-├── hardhat.config.ts    # Hardhat configuration
-└── package.json         # Dependencies and scripts
+npm install
 ```
 
-## 📜 Available Scripts
+### Configure Hardhat Environment Variables
 
-| Script             | Description              |
-| ------------------ | ------------------------ |
-| `npm run compile`  | Compile all contracts    |
-| `npm run test`     | Run all tests            |
-| `npm run coverage` | Generate coverage report |
-| `npm run lint`     | Run linting checks       |
-| `npm run clean`    | Clean build artifacts    |
+Create or update `.env` in the project root with:
 
-## 📚 Documentation
+- `PRIVATE_KEY` (deployer private key, without `0x`)
+- `INFURA_API_KEY` (Infura project id)
+- Optional: `ETHERSCAN_API_KEY`
 
-- [FHEVM Documentation](https://docs.zama.ai/fhevm)
-- [FHEVM Hardhat Setup Guide](https://docs.zama.ai/protocol/solidity-guides/getting-started/setup)
-- [FHEVM Testing Guide](https://docs.zama.ai/protocol/solidity-guides/development-guide/hardhat/write_test)
-- [FHEVM Hardhat Plugin](https://docs.zama.ai/protocol/solidity-guides/development-guide/hardhat)
+The Hardhat config reads `process.env.INFURA_API_KEY` and `process.env.PRIVATE_KEY` directly. No mnemonics are used.
 
-## 📄 License
+### Compile and Test
 
-This project is licensed under the BSD-3-Clause-Clear License. See the [LICENSE](LICENSE) file for details.
+```
+npm run compile
+npm run test
+```
 
-## 🆘 Support
+### Run a Local Node and Deploy
 
-- **GitHub Issues**: [Report bugs or request features](https://github.com/zama-ai/fhevm/issues)
-- **Documentation**: [FHEVM Docs](https://docs.zama.ai)
-- **Community**: [Zama Discord](https://discord.gg/zama)
+```
+# Start a local FHEVM-ready node
+npx hardhat node
 
----
+# Deploy locally
+npx hardhat deploy --network localhost
+```
 
-**Built with ❤️ by the Zama team**
+### Deploy to Sepolia
+
+```
+# Deploy to Sepolia using the configured private key
+npx hardhat deploy --network sepolia
+
+# Sync deployed address and ABI into the frontend
+node scripts/sync-frontend-contracts.mjs
+
+# Optional verification
+npx hardhat verify --network sepolia <CONTRACT_ADDRESS>
+```
+
+### Frontend Development
+
+```
+cd frontend
+npm install
+npm run dev
+```
+
+The frontend uses an in-memory wagmi storage and a public Sepolia RPC endpoint. It does not read environment
+variables and does not use browser local storage. Update the deployed contract address and ABI via the sync script
+before running the UI.
+
+## Using the App
+
+1. Connect a wallet (Sepolia).
+2. Browse campaigns and select one.
+3. Create a campaign with a name, target, and end time.
+4. Contribute ETH; the frontend encrypts the amount and submits it with the transaction.
+5. Decrypt your personal stats (contribution and points) from the My Stats tab.
+6. If you are the creator, decrypt the encrypted total raised, end the campaign, and withdraw ETH.
+
+## Security and Trust Model
+
+- ETH transfers are public and cannot be hidden on an EVM chain.
+- Encrypted accounting is stored on-chain and can only be decrypted by authorized addresses.
+- The contract does not accept direct ETH transfers; contributions must go through `contribute`.
+- The encrypted accounting amount is provided by the contributor, so the frontend should ensure it matches
+  `msg.value`.
+
+This project has not been audited. Use at your own risk.
+
+## Limitations
+
+- No refunds or dispute flow.
+- Single-asset fundraising (ETH only).
+- No multi-campaign dashboards or analytics beyond the UI.
+- The encrypted ledger does not automatically prove that `msg.value` equals the encrypted input.
+
+## Future Roadmap
+
+- Campaign milestones and partial withdrawals.
+- Optional refund paths for failed campaigns.
+- Configurable points curves and bonus tiers.
+- Multi-campaign views and contributor history.
+- Additional chains supported by Zama FHEVM.
+- Formal audit and gas optimization.
+
+## License
+
+BSD-3-Clause-Clear. See `LICENSE`.
