@@ -20,6 +20,10 @@ types
 .pnp.*
 bun.lockb
 coverage.json
+package.json
 package-lock.json
 pnpm-lock.yaml
 yarn.lock
+
+# frontend hooks are read-only in this repo
+frontend/src/hooks
